@@ -66,7 +66,13 @@
       if(a.p_liberado!=null) x.liberado=a.p_liberado; if(a.p_publico!=null) x.publico=a.p_publico; if(a.p_segredo!=null) x.segredo=a.p_segredo;
       j[a.p_id]=x; Jw(j); return {ok:true}; },
     sdo_ler(a){ const f=F()[a.p_token]; if(!f) throw {message:'nao_encontrada'}; return {dados:f,atualizado_em:''}; },
-    sdo_salvar(a){ const fs=F(); if(!fs[a.p_token]) throw {message:'nao_encontrada'}; Object.assign(fs[a.p_token],a.p_patch); Fw(fs); return {ok:true}; }
+    sdo_salvar(a){ const fs=F(); if(!fs[a.p_token]) throw {message:'nao_encontrada'}; Object.assign(fs[a.p_token],a.p_patch); Fw(fs); return {ok:true}; },
+    /* ficha, lado do mestre: o id de mentira é "id-" + token */
+    sdo_m_modelos(a){ chk(a.p_senha); return []; },
+    sdo_m_listar(a){ chk(a.p_senha); const fs=F(); return Object.keys(fs).map(t=>({id:'id-'+t,token:t,modelo:'__blank',dados:fs[t],atualizado_em:''})); },
+    sdo_m_criar(a){ chk(a.p_senha); const fs=F(),t='tok'+Math.random().toString(36).slice(2,10); fs[t]={modeloId:a.p_modelo,log:[],criadoEm:Date.now()}; Fw(fs); return {id:'id-'+t,token:t}; },
+    sdo_m_salvar(a){ chk(a.p_senha); const fs=F(),t=String(a.p_id).slice(3); if(!fs[t]) throw {message:'nao_encontrada'}; Object.assign(fs[t],a.p_patch); Fw(fs); return {ok:true}; },
+    sdo_m_apagar(a){ chk(a.p_senha); const fs=F(); delete fs[String(a.p_id).slice(3)]; Fw(fs); return {ok:true}; }
   };
   function rpc(fn,args){
     return Promise.resolve().then(()=>{

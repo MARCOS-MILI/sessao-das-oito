@@ -14,6 +14,12 @@ só por funções SQL; o quadro da mesa grava direto em `mesa_cards`, `mesa_link
 - Ideias de minigame que ficaram pra depois: raspadinha da Censura, jornal com lupa, passar pelo bloqueio,
   fingir que está afetado, central telefônica, rádio no ar entre sessões, mapa com névoa, TV fora do ar (divulgação).
 
+- 03/12/2026: fichas e quadro do mestre separados por mesa. Cada ficha tem o campo `mesa` (`presencial` ou `online`).
+  O quadro do mestre tem um por mesa no aparelho (`qso:b:mestre` é o presencial, `qso:b:mestre-online` o online).
+- A ficha ganhou fotos (`foto`, `fotos`, no balde `quadro`, pasta `fichas/`), cores por personagem (`cores`, `claro`)
+  e "Importar ficha pronta" na visão do mestre (arquivo com `{"sdoFicha":1,"dados":{...}}`). O arquivo de ficha pronta
+  tem história de personagem: nunca entra no repositório.
+
 ## Como trabalhar com o Marcos
 - Ele escreve por voz no celular, em português do Brasil informal. Interpretar a intenção, não ler ao pé da letra.
 - Prefere que o Claude execute em vez de perguntar muito. Perguntar só o que não dá pra desfazer.
@@ -34,6 +40,7 @@ só por funções SQL; o quadro da mesa grava direto em `mesa_cards`, `mesa_link
   O quadro tem teste pronto: `node testes/quadro-mapa.test.js` (usa `testes/stub-supabase.js` no lugar do Supabase,
   com banco no localStorage e tempo real entre abas). Se mexer no quadro, rodar e ampliar esse teste.
   Os minigames têm `node testes/jogos.test.js` (senha do mestre no stub: "teste"; mensagem e código inventados).
+  A ficha tem `node testes/ficha.test.js` e o quadro do mestre `node testes/quadro-mestre.test.js`.
 - O site irmão, só do mestre, é o repositório `MARCOS-MILI/ESCUDO-DO-MESTRE`.
 
 ## Quadro do mestre (atualizar)

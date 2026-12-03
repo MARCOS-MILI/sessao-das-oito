@@ -106,6 +106,16 @@ button,input,textarea{font:inherit;color:inherit}
 .tt small{display:block;font:600 12px/1.2 var(--f-ui);letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
 .zonebar{flex:none;display:flex;align-items:center;gap:8px;z-index:11;background:var(--panel);border-bottom:1px solid var(--line);
   padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px))}
+.lanebar{flex:none;display:flex;align-items:center;gap:8px;z-index:11;overflow-x:auto;scrollbar-width:none;background:var(--panel-2);border-bottom:1px solid var(--line);
+  padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px))}
+.lanebar[hidden]{display:none}
+.lanebar::-webkit-scrollbar{display:none}
+.lanes{flex:none;display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.lanes button{appearance:none;border:0;border-radius:999px;min-height:32px;padding:5px 12px;background:transparent;color:var(--ui-dim);font:600 13px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.lanes button[aria-pressed="true"]{background:var(--lamp);color:#1a1408}
+.mchip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:3px 12px 3px 4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ui);font:600 14px/1 var(--f-ui);text-decoration:none;white-space:nowrap}
+.mchip i,.mchip img{flex:none;width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--c,#555);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.mchip.vazio{padding-left:12px;color:var(--ui-dim)}
 .zones{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 .zones::-webkit-scrollbar{display:none}
 .zchip{appearance:none;flex:none;min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ui-dim);font:600 13px/1 var(--f-ui);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
@@ -392,6 +402,12 @@ label.btn{position:relative}
     <button class="ib" id="bFilter" type="button" aria-label="Buscar e filtrar"><svg class="ic"><use href="#i-filter"/></svg></button>
     <button class="ib" id="bMenu" type="button" aria-label="Mais opções"><svg class="ic"><use href="#i-dots"/></svg></button>
   </header>
+  <div class="lanebar" id="lbar" hidden>
+    <div class="lanes" role="group" aria-label="De qual mesa é este quadro">
+      <button type="button" data-lane="presencial">Presencial</button><button type="button" data-lane="online">Online</button>
+    </div>
+    <div id="lPeople" style="display:flex;gap:6px"></div>
+  </div>
   <div class="zonebar" id="zbar">
     <div class="zones" id="zones"></div>
     <button class="veil" id="bVeil" type="button" aria-pressed="false"></button>
@@ -1174,7 +1190,7 @@ function openMenu(){
     (mesa?'':fld('m-name','Nome do quadro','<input id="m-name" type="text" maxlength="60" autocomplete="off" value="'+esc(b.name)+'">'))+
     '<div class="mlist">'+
       '<button class="btn" type="button" data-m="fit">Enquadrar tudo</button>'+
-      (master&&LS.get(K_B+'mestre-prev')?'<button class="btn" type="button" data-m="prev">Voltar à versão anterior do quadro</button>':'')+
+      (master&&LS.get(K_B+b.id+'-prev')?'<button class="btn" type="button" data-m="prev">Voltar à versão anterior do quadro</button>':'')+
       (master?'<button class="btn" type="button" data-m="forget">Esquecer a senha neste aparelho</button>':'<button class="btn" type="button" data-m="copy">Copiar código do quadro</button>')+
       (mesa&&M.sbMode?'<button class="btn" type="button" data-m="starter">Adicionar os cartões iniciais</button><button class="btn" type="button" data-m="who">Mudar meu nome ou o código da mesa</button>':'')+
       (mesa?'':(master?'<button class="btn danger" type="button" data-m="reset">Restaurar quadro original</button>':'<button class="btn danger" type="button" data-m="drop">Apagar este quadro</button>'))+
@@ -1202,14 +1218,14 @@ function openMenu(){
       }
       else if(a==='forget'){ const u=LS.get(K_UI)||{}; delete u.mk; LS.set(K_UI,u); toast('A senha não fica mais guardada neste aparelho'); }
       else if(a==='prev'){
-        const pv=LS.get(K_B+'mestre-prev'); if(!pv) return;
+        const pv=LS.get(K_B+b.id+'-prev'); if(!pv) return;
         if(!m.dataset.armed){
           m.dataset.armed='1'; m.textContent='Toque de novo: troca pelo quadro antigo';
           setTimeout(()=>{ if(m.isConnected){ delete m.dataset.armed; m.textContent='Voltar à versão anterior do quadro'; } },3500);
         } else {
           clearTimeout(saveT); dirty=false;
           pv.ver=(S.masterPlain&&S.masterPlain.ver)||0;
-          LS.set(K_B+'mestre',pv); LS.del(K_B+'mestre-prev'); LS.del(K_V+'mestre');
+          pv.id=b.id; LS.set(K_B+b.id,pv); LS.del(K_B+b.id+'-prev'); LS.del(K_V+b.id);
           closeSheet(); S.route=null; apply('mestre');
         }
       }
@@ -1218,7 +1234,7 @@ function openMenu(){
           m.dataset.armed='1'; m.textContent=a==='reset'?'Toque de novo: perde as suas edições':'Toque de novo para apagar';
           setTimeout(()=>{ if(m.isConnected){ delete m.dataset.armed; m.textContent=a==='reset'?'Restaurar quadro original':'Apagar este quadro'; } },3500);
         } else if(a==='reset'){
-          clearTimeout(saveT); dirty=false; LS.del(K_B+'mestre'); LS.del(K_V+'mestre'); closeSheet();
+          clearTimeout(saveT); dirty=false; splitMaster(); LS.del(K_B+b.id); LS.del(K_V+b.id); closeSheet();
           S.route=null; apply('mestre');
         } else {
           const id=b.id; dirty=false; clearTimeout(saveT); closeSheet();
@@ -2430,7 +2446,8 @@ async function openBoard(b){
   $('#bUndo').hidden=b.mode==='mesa';
   $('#home').hidden=true; $('#board').hidden=false; document.body.classList.add('board-open');
   $('#bName').textContent=b.name;
-  $('#bMode').textContent=b.mode==='mestre'?'Quadro do mestre':b.mode==='mesa'?'Mesa · conectando':'Quadro do investigador';
+  $('#bMode').textContent=b.mode==='mestre'?'Mestre · '+LANES[laneNow()].nome:b.mode==='mesa'?'Mesa · conectando':'Quadro do investigador';
+  paintLanes();
   buildZoneBar(); renderZones(); rebuildLayers(); renderDock(); applyState();
   const saved=LS.get(K_V+b.id);
   const initView=()=>{
@@ -2481,16 +2498,67 @@ $('#modes').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'
 window.addEventListener('pagehide',flushSave);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushSave(); });
 
-/* ---------- tela inicial ---------- */
-function loadMaster(){
-  const s=LS.get(K_B+'mestre'),cur=(S.masterPlain&&S.masterPlain.ver)||0;
-  if(s&&Array.isArray(s.cards)&&Array.isArray(s.links)&&Array.isArray(s.zones)){
-    if((s.ver||0)>=cur){ s.needPack=false; return s; }
-    /* saiu uma versão nova do quadro: guarda a antiga neste aparelho e abre a nova */
-    LS.set(K_B+'mestre-prev',s); LS.del(K_B+'mestre'); LS.del(K_V+'mestre'); S.masterUpdated=true;
-  }
-  return masterDefault();
+/* ---------- quadro do mestre: um pra cada mesa ---------- */
+/* O presencial continua na chave de sempre ("mestre"), pra não perder nada do que já estava no aparelho.
+   O online tem a chave dele. Na primeira vez, ele nasce como cópia do que já existia. */
+const LANES={presencial:{id:'mestre',nome:'Presencial'},online:{id:'mestre-online',nome:'Online'}};
+const laneNow=()=>(LS.get(K_UI)||{}).lane==='online'?'online':'presencial';
+const boardOk=s=>!!(s&&Array.isArray(s.cards)&&Array.isArray(s.links)&&Array.isArray(s.zones));
+function splitMaster(){
+  const u=LS.get(K_UI)||{};
+  if(u.split) return;
+  const base=LS.get(K_B+'mestre');
+  if(boardOk(base)&&!LS.get(K_B+'mestre-online')) LS.set(K_B+'mestre-online',Object.assign({},base,{id:'mestre-online'}));
+  u.split=true; LS.set(K_UI,u);
 }
+function loadMaster(){
+  splitMaster();
+  const id=LANES[laneNow()].id;
+  const s=LS.get(K_B+id),cur=(S.masterPlain&&S.masterPlain.ver)||0;
+  if(boardOk(s)){
+    if((s.ver||0)>=cur){ s.needPack=false; s.id=id; return s; }
+    /* saiu uma versão nova do quadro: guarda a antiga neste aparelho e abre a nova */
+    LS.set(K_B+id+'-prev',s); LS.del(K_B+id); LS.del(K_V+id); S.masterUpdated=true;
+  }
+  const d=masterDefault(); d.id=id; return d;
+}
+function setLane(lane){
+  if(!LANES[lane]||!S.board||S.board.mode!=='mestre'||lane===laneNow()) return;
+  closeBoard();
+  const u=LS.get(K_UI)||{}; u.lane=lane; LS.set(K_UI,u);
+  openBoard(loadMaster());
+}
+function paintLanes(){
+  const master=!!S.board&&S.board.mode==='mestre';
+  $('#lbar').hidden=!master;
+  if(!master) return;
+  const lane=laneNow();
+  $$('#lbar [data-lane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lane===lane)));
+  lanePeople(lane);
+}
+/* quem joga nesta mesa, puxado das fichas. Usa a senha que o aparelho do mestre guardou em ficha.html. */
+let lanePeopleN=0;
+async function lanePeople(lane){
+  const box=$('#lPeople'),n=++lanePeopleN,url='ficha.html?mestre&mesa='+lane;
+  const aviso=t=>{ box.innerHTML='<a class="mchip vazio" href="'+url+'">'+esc(t)+'</a>'; };
+  let pw=null; try{ pw=localStorage.getItem('sdo_mk'); }catch(e){}
+  if(!pw){ aviso('Entrar nas fichas'); return; }
+  aviso('Fichas desta mesa');
+  try{
+    const r=await upSb().rpc('sdo_m_listar',{p_senha:pw});
+    if(n!==lanePeopleN||r.error||!Array.isArray(r.data)) return;
+    const L=r.data.filter(x=>x.dados&&x.dados.mesa===lane);
+    if(!L.length){ aviso('Nenhuma ficha nesta mesa'); return; }
+    box.innerHTML=L.map(x=>{
+      const d=x.dados,nome=String(d.nome||'Sem nome'),foto=okImg(d.foto);
+      const cor=Array.isArray(d.cores)&&/^#[0-9a-fA-F]{6}$/.test(d.cores[0])?d.cores[0]:d.tema==='abel'?'#a47bff':d.tema==='thomas'?'#5b9dff':'#8a6d3b';
+      return '<a class="mchip" href="'+url+'&amp;ficha='+encodeURIComponent(x.id)+'">'+
+        (foto?'<img src="'+esc(foto)+'" alt="">':'<i style="--c:'+cor+'" aria-hidden="true">'+esc(nome.charAt(0).toUpperCase())+'</i>')+
+        esc(nome.split(' ')[0])+'</a>';
+    }).join('');
+  }catch(e){}
+}
+$('#lbar').addEventListener('click',e=>{ const b=e.target.closest('[data-lane]'); if(b) setLane(b.dataset.lane); });
 function loadPlayer(id){
   const s=LS.get(K_B+id);
   if(!s||!Array.isArray(s.cards)||!Array.isArray(s.links)) return null;
