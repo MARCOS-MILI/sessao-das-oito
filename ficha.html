@@ -125,6 +125,7 @@ input:disabled,textarea:disabled{opacity:.7}
 .cores{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
 .cor{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);text-align:center}
 .cor input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:4px;cursor:pointer}
+.amostra{display:block;width:100%;height:48px;border:1px solid var(--line);border-radius:12px}
 
 /* mestre */
 .seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
@@ -228,7 +229,7 @@ var NUMS={pv:'PV',pvMax:'PV máximo',pd:'PD',pdMax:'PD máximo'};
 var ESPS={aptidao:'Aptidão (especialidade)',oficio:'Ofício (especialidade)'};
 var BLANK={tema:'neutro',nome:'',alias:'',idade:'',ocupacao:'',motivo:'',talento:'',historia:'',
   attrs:{fisico:'d6',mente:'d6',emocao:'d6'},pericias:{},esp:{aptidao:'',oficio:''},pv:15,pvMax:15,pd:12,pdMax:12,log:[],relacoes:[],itens:[],perfil:'',vocacao:'',habilidades:[],
-  origem:'',talentoOrigem:'',extras:'',foto:'',fotos:[],cores:[],claro:false,mesa:''};
+  origem:'',talentoOrigem:'',extras:'',foto:'',fotos:[],cores:[],claro:false,coresAntes:null,mesa:''};
 /* Graus de relação, como no guia do playtest. Cada relação só pode ser invocada uma vez por missão. */
 var GRAUS={
   1:{nome:'Afinidade',b:['+1d6 em um teste ligado à pessoa.','Ao ajudar a pessoa, dá +1d6 além do aumento de passo.']},
@@ -252,7 +253,7 @@ var IMPORTAVEIS=['tema','nome','alias','idade','ocupacao','origem','motivo','tal
 
 var params=new URLSearchParams(location.search);
 var ctx={mode:'inicio',token:null,senha:null,modelos:{},fichas:{},tokens:{},err:'',busy:false,slow:false,novo:null,online:true,
-  mesa:'todas',criaMesa:'presencial',impTxt:'',impErr:'',impAberto:false,impRepetir:null,enviando:false,fotoErr:'',abrir:null};
+  mesa:'todas',criaMesa:'presencial',impTxt:'',impErr:'',impAberto:false,impRepetir:null,enviando:false,fotoErr:'',abrir:null,coresAbertas:false,coresSnap:null};
 var view='loading';
 var sh={id:null,S:null,saved:null,dirty:new Set(),timer:null,saving:false,pending:null,tab:'ficha',blocked:false,save:null};
 var sb=null;
@@ -320,6 +321,7 @@ function norm(S){
   o.fotos=(Array.isArray(S.fotos)?S.fotos:[]).map(okImg).filter(Boolean).slice(0,MAX_FOTOS);
   o.foto=okImg(S.foto);
   o.cores=coresOk(S.cores);o.claro=!!S.claro;
+  o.coresAntes=S.coresAntes&&typeof S.coresAntes==='object'?{cores:coresOk(S.coresAntes.cores),claro:!!S.coresAntes.claro}:null;
   o.mesa=MESAS[S.mesa]?S.mesa:'';
   o.habilidades=(Array.isArray(S.habilidades)?S.habilidades:[]).map(function(a){
     a=a||{};
@@ -551,7 +553,7 @@ async function flush(){
 /* ---------- abrir e atualizar ficha ---------- */
 function openSheet(id,data,save){
   sh.id=id;sh.save=save;sh.S=loadS(data);sh.saved=loadS(data);
-  sh.dirty=new Set();sh.pending=null;sh.blocked=false;sh.tab='ficha';ctx.fotoErr='';view='sheet';render();window.scrollTo(0,0);
+  sh.dirty=new Set();sh.pending=null;sh.blocked=false;sh.tab='ficha';ctx.fotoErr='';ctx.coresAbertas=false;view='sheet';render();window.scrollTo(0,0);
 }
 function closeSheet(){
   flush();sh.id=null;sh.S=null;view='mesa';render();
@@ -624,7 +626,7 @@ function plate(S){
 function tabsBar(){
   var T=[['ficha','Ficha'],['visual','Fotos'],['pericias','Perícias'],['habilidades','Habilidades'],['relacoes','Relações'],['itens','Itens'],['historia','História']];
   return h('div',{class:'tabs',role:'tablist'},T.map(function(t){
-    return h('button',{type:'button',role:'tab','aria-selected':String(sh.tab===t[0]),onclick:function(){sh.tab=t[0];confirmKey=null;render()}},t[1]);
+    return h('button',{type:'button',role:'tab','aria-selected':String(sh.tab===t[0]),onclick:function(){sh.tab=t[0];confirmKey=null;ctx.coresAbertas=false;render()}},t[1]);
   }));
 }
 
@@ -797,7 +799,6 @@ function tabHistoria(){
 }
 function tabVisual(){
   var S=sh.S,L=S.fotos,cheio=L.length>=MAX_FOTOS;
-  var cores=S.cores.length?S.cores:(CORES_TEMA[S.tema]||CORES_TEMA.neutro);
   var grade=L.length?h('div',{class:'fotos'},L.map(function(u,i){
     var eh=S.foto===u;
     return h('div',{class:'foto'},
@@ -811,34 +812,70 @@ function tabVisual(){
           render();
         },true)));
   })):h('div',{class:'empty muted'},'Nenhuma foto ainda. Pode ser desenho, referência, print, o que mostrar como seu personagem é.');
-  function trocaCor(i,v,salvar){
-    var n=(sh.S.cores.length?sh.S.cores:cores).slice();n[i]=v;
-    if(salvar) mut('cores',n); else sh.S.cores=n;
-    pintar(document.body,sh.S);
-  }
   return [
     h('section',{class:'card'},
       h('div',{class:'row sb'},h('h2',{style:'margin:0'},'Fotos'),h('span',{class:'chip'},L.length+' de '+MAX_FOTOS)),
       ctx.fotoErr?h('div',{style:'margin-top:10px'},alertBox('Foto',ctx.fotoErr)):null,
       grade,
       h('button',{type:'button',class:'btn main',disabled:cheio||ctx.enviando,onclick:function(){escolherFoto(false)}},ctx.enviando?'Enviando a foto…':cheio?'Limite de '+MAX_FOTOS+' fotos':'Adicionar foto')),
-    h('section',{class:'card'},
-      h('h2',{},'Cores da ficha'),
-      h('p',{class:'cap'},'Toque numa cor pra trocar. A principal pinta os botões.'),
-      h('div',{class:'cores'},cores.map(function(c,i){
-        return h('label',{class:'cor'},
-          h('input',{type:'color',value:c.toLowerCase(),'aria-label':'Cor '+COR_LAB[i],
-            oninput:function(e){trocaCor(i,e.target.value,false)},
-            onchange:function(e){trocaCor(i,e.target.value,true)}}),
-          COR_LAB[i]);
-      })),
-      h('div',{class:'row sb'},
-        h('label',{class:'chk'},h('input',{type:'checkbox',id:'claro',checked:S.claro?true:null,onchange:function(e){
-          if(!S.cores.length) mut('cores',cores.slice());
-          mut('claro',e.target.checked,true);
-        }}),'Fundo claro'),
-        h('button',{type:'button',class:'btn ghost sm',disabled:!S.cores.length,onclick:function(){mut('claro',false);mut('cores',[],true)}},'Cores padrão')))
+    cartaoCores()
   ];
+}
+/* As cores ficam travadas pra ninguém mudar sem querer. Quando muda, as de antes ficam guardadas
+   na ficha, e o botão de voltar troca uma pela outra. */
+function cartaoCores(){
+  var S=sh.S,aberto=ctx.coresAbertas,antes=S.coresAntes;
+  var base=CORES_TEMA[S.tema]||CORES_TEMA.neutro;
+  function atual(){return {cores:sh.S.cores.slice(),claro:!!sh.S.claro}}
+  function mostradas(){return (sh.S.cores.length?sh.S.cores:base).slice()}
+  function guardar(){if(ctx.coresSnap) mut('coresAntes',clone(ctx.coresSnap))}
+  function trocaCor(i,v,salvar){
+    var n=mostradas();n[i]=v;
+    if(salvar){guardar();mut('cores',n)} else sh.S.cores=n;
+    pintar(document.body,sh.S);
+  }
+  var mudou=!!antes&&sj(antes)!==sj(atual());
+  var voltar=mudou?h('button',{type:'button',class:'btn sm',onclick:function(){
+    var agora=atual(),volta=clone(antes);
+    mut('claro',volta.claro);mut('cores',volta.cores);mut('coresAntes',agora);
+    ctx.coresSnap=clone(volta);confirmKey=null;render();
+  }},'Voltar às cores de antes'):null;
+  if(!aberto){
+    return h('section',{class:'card'},
+      h('h2',{},'Cores da ficha'),
+      h('p',{class:'cap'},'Estão travadas pra ninguém mudar sem querer.'),
+      h('div',{class:'cores'},mostradas().map(function(c,i){
+        return h('span',{class:'cor'},h('i',{class:'amostra',style:'background:'+c}),COR_LAB[i]);
+      })),
+      h('div',{class:'row'},
+        h('button',{type:'button',class:'btn',onclick:function(){ctx.coresAbertas=true;ctx.coresSnap=atual();confirmKey=null;render()}},'Mudar cores'),
+        voltar));
+  }
+  var padrao=confirmKey==='padrao'
+    ?h('span',{class:'row'},
+      h('button',{type:'button',class:'btn danger sm',onclick:function(){confirmKey=null;guardar();mut('claro',false);mut('cores',[]);render()}},'Sim, usar as padrão'),
+      h('button',{type:'button',class:'btn ghost sm',onclick:function(){confirmKey=null;render()}},'Cancelar'))
+    :h('button',{type:'button',class:'btn ghost sm',disabled:!S.cores.length,onclick:function(){confirmKey='padrao';render()}},'Cores padrão');
+  return h('section',{class:'card'},
+    h('h2',{},'Cores da ficha'),
+    h('p',{class:'cap'},'Toque numa cor pra trocar. A principal pinta os botões. Quando terminar, toque em Travar.'),
+    h('div',{class:'cores'},mostradas().map(function(c,i){
+      return h('label',{class:'cor'},
+        h('input',{type:'color',value:c.toLowerCase(),'aria-label':'Cor '+COR_LAB[i],
+          oninput:function(e){trocaCor(i,e.target.value,false)},
+          onchange:function(e){trocaCor(i,e.target.value,true);render()}}),
+        COR_LAB[i]);
+    })),
+    h('div',{class:'row sb'},
+      h('label',{class:'chk'},h('input',{type:'checkbox',id:'claro',checked:S.claro?true:null,onchange:function(e){
+        guardar();
+        if(!sh.S.cores.length) mut('cores',mostradas());
+        mut('claro',e.target.checked,true);
+      }}),'Fundo claro'),
+      padrao),
+    h('div',{class:'row',style:'margin-top:12px'},
+      h('button',{type:'button',class:'btn main sm',onclick:function(){ctx.coresAbertas=false;confirmKey=null;render()}},'Travar'),
+      voltar));
 }
 
 /* ---------- visão da ficha ---------- */
